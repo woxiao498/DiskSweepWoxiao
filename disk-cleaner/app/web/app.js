@@ -78,7 +78,7 @@ $('quit').onclick = () => run(async () => {
   document.dispatchEvent(new Event('pagechange'));
   clearInterval(beatTimer);
   sessionStorage.removeItem('session');
-  document.body.replaceChildren(el('main','卧笑盘清已退出，可以关闭此页面。','wrap panel'));
+  document.body.replaceChildren(el('main','净界已退出，可以关闭此页面。','wrap panel'));
 });
 function renderDrives(drives) {
   volumeButtons(drives);
@@ -466,5 +466,5 @@ if (token) {
   run(quick);
 } else {
   controls();
-  note('缺少本机会话，请从「点我启动-卧笑盘清」重新打开。');
+  note('缺少本机会话，请从「点我启动-净界」重新打开。');
 }

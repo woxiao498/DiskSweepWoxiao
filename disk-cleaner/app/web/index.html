@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>卧笑盘清 · DiskSweepWoxiao v2.0</title>
-  <link rel="icon" href="data:,">
+  <title>净界 · DiskSweep v2.0.1</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20width%3D%22512%22%20height%3D%22512%22%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%22124%22%20height%3D%22124%22%20rx%3D%2230%22%20fill%3D%22%2316171b%22%20stroke%3D%22%23393a40%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20fill%3D%22%23ff580d%22%20d%3D%22M77%2018C46%2022%2025%2046%2028%2070C30%2091%2054%20101%2076%2090C90%2083%2096%2069%2094%2057C93%2048%20107%2046%20110%2056C118%2084%2092%20114%2061%20114C29%20114%209%2091%2014%2062C19%2033%2047%2013%2077%2018Z%22%2F%3E%3Cpath%20fill%3D%22%23fff7ec%22%20d%3D%22M92%2010C95%2028%2098%2031%20116%2034C98%2037%2095%2040%2092%2058C89%2040%2086%2037%2068%2034C86%2031%2089%2028%2092%2010Z%22%2F%3E%3Cellipse%20cx%3D%2260%22%20cy%3D%2263%22%20rx%3D%2214%22%20ry%3D%2211%22%20transform%3D%22rotate(-29%2060%2063)%22%20fill%3D%22%23fff7ec%22%2F%3E%3Cellipse%20cx%3D%2260%22%20cy%3D%2263%22%20rx%3D%226%22%20ry%3D%224%22%20transform%3D%22rotate(-29%2060%2063)%22%20fill%3D%22%2316171b%22%2F%3E%3C%2Fsvg%3E">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
   <script src="/treemap.js" defer></script>
@@ -16,14 +16,14 @@
 <header>
   <div class="wrap mast">
     <div class="brand">
-      <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="10" fill="var(--accent)" stroke="currentColor" stroke-width="2"/><path d="M8 13h32l-5 6H8zm0 10h24l-5 6H8zm0 10h16l-5 6H8zM36 26l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#141414"/></svg>
-      <div><h1>卧笑盘清</h1><small>DiskSweepWoxiao v2.0</small></div>
+      <svg viewBox="0 0 128 128" aria-hidden="true"><rect x="2" y="2" width="124" height="124" rx="30" fill="#16171b" stroke="#393a40" stroke-width="3"/><path fill="#ff580d" d="M77 18C46 22 25 46 28 70C30 91 54 101 76 90C90 83 96 69 94 57C93 48 107 46 110 56C118 84 92 114 61 114C29 114 9 91 14 62C19 33 47 13 77 18Z"/><path fill="#fff7ec" d="M92 10C95 28 98 31 116 34C98 37 95 40 92 58C89 40 86 37 68 34C86 31 89 28 92 10Z"/><ellipse cx="60" cy="63" rx="14" ry="11" transform="rotate(-29 60 63)" fill="#fff7ec"/><ellipse cx="60" cy="63" rx="6" ry="4" transform="rotate(-29 60 63)" fill="#16171b"/></svg>
+      <div><h1>净界</h1><small>DiskSweep v2.0.1</small></div>
       <span class="plate">纯本地离线 · 零广告</span>
     </div>
     <nav aria-label="工具">
       <button id="diskTab" aria-pressed="true">磁盘清理</button>
       <button id="mapTab" aria-pressed="false">空间地图</button>
-      <button id="dupeTab" aria-pressed="false">重复去重</button>
+      <button id="dupeTab" aria-pressed="false">重复文件</button>
       <button id="accelTab" aria-pressed="false">内存与加速</button>
     </nav>
     <div class="tools">
@@ -96,7 +96,7 @@
   </section>
 
   <section id="duplicates" hidden>
-    <div class="line sectionTitle"><h2><b class="index">01</b> 重复去重</h2><span class="plate">三阶段比对 · SHA-256</span></div>
+    <div class="line sectionTitle"><h2><b class="index">01</b> 重复文件清理</h2><span class="plate">三阶段比对 · SHA-256</span></div>
     <div class="panel scanbar">
       <div id="dupeDrives" class="pills" aria-label="勾选要查重的磁盘"></div>
       <label>最小文件 <select id="minSize">
@@ -123,7 +123,7 @@
   </section>
 
   <div id="accelNav" class="pills" hidden>
-    <button id="memoryTab" aria-pressed="true">16G 内存救星</button><button id="bootTab" aria-pressed="false">开机自启加速</button>
+    <button id="memoryTab" aria-pressed="true">内存管理</button><button id="bootTab" aria-pressed="false">开机自启加速</button>
   </div>
   <section id="memory" hidden>
     <div class="line sectionTitle"><h2><b class="index">01</b> 物理内存</h2>
@@ -152,7 +152,7 @@
     </div>
   </section>
 </main>
-<footer class="wrap"><span>DiskSweepWoxiao / 2.0</span><span>仅在本机运行 · 关闭页面后自动退出</span></footer>
+<footer class="wrap"><span>净界 DiskSweep / 2.0.1</span><span>仅在本机运行 · 关闭页面后自动退出</span></footer>
 <dialog id="dialog" aria-labelledby="dialogTitle">
   <h2 id="dialogTitle"></h2><div id="dialogBody"></div>
   <div class="actions"><button id="cancel">取消</button><button class="primary" id="confirm">确认</button></div>

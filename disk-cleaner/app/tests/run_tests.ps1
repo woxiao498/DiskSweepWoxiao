@@ -425,6 +425,9 @@ try {
             $last=$app.workingSetBytes
         }
         $html=Test-Api '/' '' 200 -method GET -raw
+        Assert-True ($launcher.Name -eq '点我启动-净界.bat' -and $html.Contains('净界 · DiskSweep') -and $html.Contains('data:image/svg+xml,')) 'Brand or favicon missing'
+        $icon=[IO.File]::ReadAllBytes("$homeApp\web\DiskSweep.ico")
+        Assert-True ([BitConverter]::ToUInt16($icon,2) -eq 1 -and [BitConverter]::ToUInt16($icon,4) -ge 6) 'Windows icon missing sizes'
         $assets=@(Get-ChildItem -LiteralPath "$homeApp\web" -Filter '*.js' -File)
         foreach ($scriptFile in $assets) {
             $url='/'+$scriptFile.Name

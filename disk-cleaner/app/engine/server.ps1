@@ -58,7 +58,7 @@ function Write-CleanReport($items,$mode) {
     $log=[IO.StreamWriter]::new([IO.File]::Open($path,'CreateNew','Write','Read'),[Text.Encoding]::UTF8)
     try {
         $log.AutoFlush=$true
-        $log.WriteLine("卧笑盘清  $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  模式 $mode")
+        $log.WriteLine("净界 DiskSweep  $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  模式 $mode")
         # Empty the previous bin first. Newly recycled items must remain recoverable.
         $results=@(foreach ($entry in ($items | Sort-Object { $_.kind -ne 'recycle_bin' })) {
             $r=[SafeCleaner]::Clean($entry,$mode)
@@ -204,7 +204,7 @@ function Start-SweepServer($webRoot) {
     try {
         $url="http://127.0.0.1:$($server.Port)/#token=$($server.Token)"
         if ($NoOpen) { Write-Output $url } else {
-            Write-Host '卧笑盘清正在本地运行。请保留此窗口，在网页右上角退出。'
+            Write-Host '净界 DiskSweep 正在本地运行。请保留此窗口，在网页右上角退出。'
             Start-Process $url
         }
         while (!$server.Stopping) {
