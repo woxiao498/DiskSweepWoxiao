@@ -1,6 +1,6 @@
 ﻿# Usage: server.ps1 [-NoOpen] [-Port 0] [-IdleTimeoutSec 45]
 $ErrorActionPreference='Stop'
-[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
+if ($PSScriptRoot) { [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false) }
 $NoOpen=$false; $Port=0; $IdleTimeoutSec=45
 for ($k=0;$k -lt $args.Count;$k++) {
     switch (($args[$k] -replace '-','').ToLowerInvariant()) {
@@ -11,9 +11,12 @@ for ($k=0;$k -lt $args.Count;$k++) {
     }
 }
 if ($Port -lt 0 -or $Port -gt 65535 -or $IdleTimeoutSec -lt 1) { throw '端口或超时时间无效' }
-. "$PSScriptRoot\rules.ps1"
-. "$PSScriptRoot\startup.ps1"
-. "$PSScriptRoot\memory.ps1"
+# The desktop executable already hosts these modules as application resources.
+if ($PSScriptRoot) {
+    . "$PSScriptRoot\rules.ps1"
+    . "$PSScriptRoot\startup.ps1"
+    . "$PSScriptRoot\memory.ps1"
+}
 $script:tree=$null
 $script:dedup=$null
 function Test-LongScan { return [Catalog]::Running -or $script:tree.Running -or $script:dedup.Running }
@@ -203,8 +206,11 @@ function Start-SweepServer($webRoot) {
     $server=[LocalServer]::new($Port,$IdleTimeoutSec,$webRoot)
     try {
         $url="http://127.0.0.1:$($server.Port)/#token=$($server.Token)"
-        if ($NoOpen) { Write-Output $url } else {
-            Write-Host '净界 DiskSweep 正在本地运行。请保留此窗口，在网页右上角退出。'
+        if ($NoOpen) {
+            if ($PSScriptRoot) { Write-Output $url }
+            else { [Console]::WriteLine($url); [Console]::Out.Flush() }
+        } else {
+            if ($PSScriptRoot) { Write-Host '净界 DiskSweep 正在本地运行。请保留此窗口，在网页右上角退出。' }
             Start-Process $url
         }
         while (!$server.Stopping) {

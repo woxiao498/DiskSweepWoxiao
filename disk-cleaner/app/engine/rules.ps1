@@ -1,10 +1,11 @@
 ﻿# Windows PowerShell 5.1. Shared read-only discovery for CLI and web.
+Add-Type -AssemblyName Microsoft.VisualBasic,System.Web.Extensions
 if (-not ('SafetyGuard' -as [type])) {
-    Add-Type -AssemblyName Microsoft.VisualBasic,System.Web.Extensions
     $sources=@(Get-ChildItem -LiteralPath $PSScriptRoot -File -Filter '*.cs' | ForEach-Object { $_.FullName })
     Add-Type -Path $sources -ReferencedAssemblies System.Core,System.Web.Extensions,([Microsoft.VisualBasic.FileIO.FileSystem].Assembly.Location) -ErrorAction Stop
 }
-$script:AppHome = Split-Path $PSScriptRoot -Parent
+if ($PSScriptRoot) { $script:AppHome = Split-Path $PSScriptRoot -Parent }
+else { $script:AppHome = Join-Path ([AppDomain]::CurrentDomain.BaseDirectory) 'app' }
 [SafetyGuard]::ToolRoot = Split-Path $script:AppHome -Parent
 $folders = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction SilentlyContinue
 $download = $folders.'{374DE290-123F-4565-9164-39C4925E467B}'

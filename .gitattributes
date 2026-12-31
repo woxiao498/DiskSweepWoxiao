@@ -1,0 +1,2 @@
+# Preserve byte-for-byte checksums used by the desktop launcher.
+disk-cleaner/** -text

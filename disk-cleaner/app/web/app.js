@@ -466,5 +466,5 @@ if (token) {
   run(quick);
 } else {
   controls();
-  note('缺少本机会话，请从「点我启动-净界」重新打开。');
+  note('缺少本机会话，请双击「净界.exe」重新打开。');
 }

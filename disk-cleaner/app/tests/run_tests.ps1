@@ -48,10 +48,22 @@ foreach ($file in $scripts) {
     [void][Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$tokens,[ref]$errors)
     Assert-True (!$errors.Count) "Parse errors: $errors"
 }
-$launcher=Get-ChildItem -LiteralPath $root -File -Filter '*.bat' | Select-Object -First 1
-$batch=[IO.File]::ReadAllText($launcher.FullName)
-Assert-True ($batch -notmatch '[^\x00-\x7f]|(?<!\r)\n' -and $batch.Contains('pushd "%~dp0"')) 'BAT encoding'
-Write-Output "[1/10] PASS PS1=$($scripts.Count) UTF-8 BOM, ParseFile errors=0, BAT ASCII/CRLF"
+$launcher=Get-Item -LiteralPath "$root\净界.exe"
+$exe=[IO.File]::ReadAllBytes($launcher.FullName)
+$pe=[BitConverter]::ToInt32($exe,60)
+Assert-True ([BitConverter]::ToUInt32($exe,$pe) -eq 0x4550 -and [BitConverter]::ToUInt16($exe,$pe+92) -eq 2) 'Expected Windows GUI executable'
+Assert-True ($launcher.VersionInfo.FileVersion -eq '2.0.2.0' -and $launcher.VersionInfo.ProductName -eq '净界 DiskSweep') 'Launcher metadata'
+$icon=[IO.File]::ReadAllBytes("$homeApp\web\DiskSweep.ico")
+$frames=[BitConverter]::ToUInt16($icon,4)
+Assert-True ([BitConverter]::ToUInt16($icon,2) -eq 1 -and $frames -eq 10) 'Windows icon missing sizes'
+$binary=[Text.Encoding]::GetEncoding(28591)
+$rawExe=$binary.GetString($exe)
+for($i=0;$i -lt $frames;$i++){
+    $offset=[BitConverter]::ToInt32($icon,18+16*$i)
+    $length=[BitConverter]::ToInt32($icon,14+16*$i)
+    Assert-True ($length -gt 0 -and $rawExe.Contains($binary.GetString($icon,$offset,$length))) "Embedded icon frame $i"
+}
+Write-Output "[1/10] PASS PS1=$($scripts.Count) UTF-8 BOM, ParseFile errors=0, Windows GUI EXE, icon frames=$frames"
 . "$homeApp\engine\rules.ps1"
 . "$homeApp\engine\startup.ps1"
 Write-Output "[2/10] PASS powershell.exe $($PSVersionTable.PSVersion) Add-Type $($sources.Count) C# sources, C# 5 errors=0"
@@ -193,8 +205,13 @@ try {
     Write-Output '[5/10] PASS versions=2.9.0 only, archive=1, run01-03 only, master=2, false matches=0, startup protection OK, activeLocked=true, runtime excluded, recheck OK, export=4, mock restore=1'
     [SafetyGuard]::ToolRoot=$priorRoot
     $childIds=[Collections.Generic.List[int]]::new()
-    function New-TestProcess($arguments,$fixtureRoot=$null) {
+    function New-TestProcess($arguments,$fixtureRoot=$null,[switch]$UseLauncher) {
         $start=[Diagnostics.ProcessStartInfo]::new("$PSHOME\powershell.exe","-NoProfile -NonInteractive -ExecutionPolicy Bypass -File $arguments")
+        if ($UseLauncher) {
+            $start.FileName=$launcher.FullName
+            $start.Arguments=$arguments
+            $start.WorkingDirectory=$box
+        }
         $start.UseShellExecute=$false
         $start.RedirectStandardOutput=$true
         $start.RedirectStandardError=$true
@@ -243,7 +260,7 @@ try {
         $expected=if ([IO.Directory]::Exists($expectedPath)) { '"'+$expectedPath+'"' } else { '/select,"'+$expectedPath+'"' }
         Assert-True ($reply.ok -and [IO.File]::ReadAllText("$box\location.txt") -ceq $expected) "Wrong Explorer target for $key"
     }
-    function Test-CleanupBrowser($url,$tempFolder) {
+    function Test-CleanupBrowser($url,$tempFolder,[switch]$LaunchOnly) {
         $binary=@("$env:ProgramFiles\Google\Chrome\Application\chrome.exe","${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe","$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe","$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe") |
             Where-Object { [IO.File]::Exists($_) } | Select-Object -First 1
         Assert-True $binary 'Browser regression needs installed Edge or Chrome'
@@ -294,6 +311,26 @@ try {
             foreach ($method in 'Page.enable','Runtime.enable','Log.enable') { [void](Send-Cdp $method) }
             [void](Send-Cdp 'Emulation.setDeviceMetricsOverride' @{width=980;height=420;deviceScaleFactor=1;mobile=$false})
             [void](Send-Cdp 'Page.navigate' @{url=$url})
+            if ($LaunchOnly) {
+                # Read-only test of the real EXE. Do not enter the cleanup branch on this session.
+                $check=@'
+(async () => {
+  for (let k=0;k<200;k++) {
+    if (document.getElementById('scanState')?.textContent.includes('闪电体检完成')) break;
+    await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  if (!document.querySelector('#drives .drive') || !document.getElementById('scanState').textContent.includes('闪电体检完成')
+      || location.hash || !document.getElementById('notice').hidden) return false;
+  document.getElementById('quit').click();
+  for (let k=0;k<60 && !document.body.textContent.includes('净界已退出');k++) await new Promise(resolve=>setTimeout(resolve,80));
+  return document.body.textContent.includes('净界已退出') && !sessionStorage.getItem('session');
+})()
+'@
+                $view=Send-Cdp 'Runtime.evaluate' @{expression=$check;returnByValue=$true;awaitPromise=$true}
+                Assert-True ($view.result.value -and !$cdp.console -and !$cdp.errors) 'EXE browser scan/exit failed'
+                Write-Output '       PASS EXE browser scan, quit button, session cleared, console=0 pageerror=0'
+                return
+            }
             for ($k=0;$k -lt 120;$k++) {
                 $ready=Send-Cdp 'Runtime.evaluate' @{expression='document.querySelectorAll("#items article").length > 0'}
                 if ($ready.result.value) {break}
@@ -392,13 +429,25 @@ try {
         } finally {if (!$child.HasExited) {$child.Kill();$child.WaitForExit()};$child.Dispose()}
     }
 
-    $serverProc=New-TestProcess ('"'+$homeApp+'\engine\server.ps1" -NoOpen -IdleTimeoutSec 30')
+    $badLaunch=New-TestProcess '--no-open --path invalid' -UseLauncher
+    try { Assert-True ($badLaunch.WaitForExit(5000) -and $badLaunch.ExitCode -eq 2) 'Unexpected launch arguments accepted' }
+    finally { if (!$badLaunch.HasExited) { $badLaunch.Kill();$badLaunch.WaitForExit() };$badLaunch.Dispose() }
+    # Simulate an unavailable package file without altering its contents.
+    $lockedFile=[IO.File]::Open("$homeApp\web\style.css",'Open','Read','None')
+    try {
+        $blocked=New-TestProcess '--no-open' -UseLauncher
+        try { Assert-True ($blocked.WaitForExit(6000) -and $blocked.ExitCode -eq 1) 'Incomplete package did not fail closed' }
+        finally { if (!$blocked.HasExited) { $blocked.Kill();$blocked.WaitForExit() };$blocked.Dispose() }
+    } finally { $lockedFile.Dispose() }
+    $serverProc=New-TestProcess '--no-open' -UseLauncher
     try {
         $line=$serverProc.StandardOutput.ReadLineAsync()
         Assert-True ($line.Wait(20000)) 'Server startup timed out'
         if (!$line.Result) { throw $serverProc.StandardError.ReadToEnd() }
         Assert-True ($line.Result -match '^(http://127\.0\.0\.1:\d+)/#token=([a-f0-9]{64})$') 'Server URL invalid'
         $base=$Matches[1];$token=$Matches[2]
+        $children=@(Get-CimInstance -ClassName Win32_Process -Filter "ParentProcessId=$($serverProc.Id) AND Name='powershell.exe'" -Property ProcessId)
+        Assert-True ($children.Count -eq 0) 'Unexpected PowerShell process'
         [void](Test-Api '/api/heartbeat' $token 200)
         [void](Test-Api '/api/clean' '' 403)
         [void](Test-Api '/api/clean' 'wrong' 403)
@@ -418,6 +467,8 @@ try {
         [void](Test-Api '/api/memory/status' $token 403 -method GET -origin 'http://invalid.test')
         $live=Test-Api '/api/memory/status' $token 200 -method GET
         $liveCount=$live.groups.Count
+        $startupView=Test-Api '/api/startup/list' $token 200 -method GET
+        Assert-True ($startupView.items -is [array] -and $startupView.canRestore -is [bool]) 'Startup inventory unavailable in EXE'
         Assert-True ($live.totalBytes -gt 0 -and $live.usedBytes+$live.freeBytes -eq $live.totalBytes -and $live.status -in 'healthy','warning','critical' -and $liveCount -ge 1 -and $liveCount -le 25) 'Memory data invalid'
         $last=[long]::MaxValue
         foreach ($app in $live.groups) {
@@ -425,9 +476,7 @@ try {
             $last=$app.workingSetBytes
         }
         $html=Test-Api '/' '' 200 -method GET -raw
-        Assert-True ($launcher.Name -eq '点我启动-净界.bat' -and $html.Contains('净界 · DiskSweep') -and $html.Contains('data:image/svg+xml,')) 'Brand or favicon missing'
-        $icon=[IO.File]::ReadAllBytes("$homeApp\web\DiskSweep.ico")
-        Assert-True ([BitConverter]::ToUInt16($icon,2) -eq 1 -and [BitConverter]::ToUInt16($icon,4) -ge 6) 'Windows icon missing sizes'
+        Assert-True ($html.Contains('净界 · DiskSweep v2.0.2') -and $html.Contains('data:image/svg+xml,')) 'Brand or favicon missing'
         $assets=@(Get-ChildItem -LiteralPath "$homeApp\web" -Filter '*.js' -File)
         foreach ($scriptFile in $assets) {
             $url='/'+$scriptFile.Name
@@ -441,9 +490,10 @@ try {
             $obj=$json.Result | ConvertFrom-Json
             Assert-True ($obj.drives.Count -gt 0 -and $obj.items -is [array]) 'CLI JSON'
         } finally { if (!$cli.HasExited) { $cli.Kill();$cli.WaitForExit() };$cli.Dispose() }
-        [void](Test-Api '/api/shutdown' $token 200)
+        [void](Test-Api '/api/shutdown' '' 403)
+        Test-CleanupBrowser $line.Result $null -LaunchOnly
         Assert-True ($serverProc.WaitForExit(5000) -and $serverProc.ExitCode -eq 0) 'Server did not exit cleanly'
-        Write-Output "[6/10] PASS auth=403/403/403/403 invalid=400 quick=200 drives=$($q.drives.Count) items=$($q.items.Count) time=$($q.elapsedMs)ms JS=$($assets.Count) CLI=0 JSON=OK shutdown=200 exit=0"
+        Write-Output "[6/10] PASS EXE + in-process engine, auth=403/403/403/403 invalid=400 quick=200 drives=$($q.drives.Count) items=$($q.items.Count) time=$($q.elapsedMs)ms JS=$($assets.Count) startup=200 CLI=0 JSON=OK shutdown=200 exit=0"
     } finally {
         if (!$serverProc.HasExited) { $serverProc.Kill();$serverProc.WaitForExit() }
         $serverProc.Dispose()
