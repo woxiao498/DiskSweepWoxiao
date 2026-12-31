@@ -1,0 +1,5 @@
+/disk-cleaner/app/logs/
+/disk-cleaner/app/backup/
+/disk-cleaner/app/tests/sandbox-*/
+/disk-cleaner/app/tests/watch.log
+/*.zip

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>卧笑盘清 · DiskSweepWoxiao v2.0</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+  <script src="/treemap.js" defer></script>
+  <script src="/dedup.js" defer></script>
+  <script src="/memory.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="wrap mast">
+    <div class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="10" fill="var(--accent)" stroke="currentColor" stroke-width="2"/><path d="M8 13h32l-5 6H8zm0 10h24l-5 6H8zm0 10h16l-5 6H8zM36 26l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#141414"/></svg>
+      <div><h1>卧笑盘清</h1><small>DiskSweepWoxiao v2.0</small></div>
+      <span class="plate">纯本地离线 · 零广告</span>
+    </div>
+    <nav aria-label="工具">
+      <button id="diskTab" aria-pressed="true">磁盘清理</button>
+      <button id="mapTab" aria-pressed="false">空间地图</button>
+      <button id="dupeTab" aria-pressed="false">重复去重</button>
+      <button id="accelTab" aria-pressed="false">内存与加速</button>
+    </nav>
+    <div class="tools">
+      <button id="theme" aria-label="切换亮暗主题" title="切换亮暗主题"><span>☀</span><span>☾</span></button>
+      <button id="safety">安全说明</button>
+      <button id="quit">退出工具</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div id="notice" role="alert" hidden></div>
+  <section id="disk">
+    <div class="line sectionTitle">
+      <h2><b class="index">01</b> 磁盘概览</h2>
+      <div class="actions"><span id="scanState" role="status">准备闪电体检…</span><button id="rescan">↻ 重新体检</button></div>
+    </div>
+    <div id="drives" class="grid"></div>
+    <section class="panel control">
+      <div class="total">
+        <div>已选 <strong id="count">0</strong> 项 <span>·</span> 预计释放</div>
+        <div class="big"><span id="amount">0.00</span> <small id="unit">GB</small></div>
+      </div>
+      <button class="mode" id="mode" role="switch" aria-checked="false">
+        <span>移入回收站<small>可撤回</small></span><i></i><span>彻底删除<small>立即释放</small></span>
+      </button>
+      <button class="primary" id="clean" disabled>开始清理 <span>↗</span></button>
+      <div id="impact"></div>
+    </section>
+    <div id="report" class="panel" hidden></div>
+    <div class="columns">
+      <section>
+        <div class="line sectionTitle"><h2><b class="index">02</b> 清理清单</h2><div class="actions"><button id="defaults">只选放心清</button><button id="clear">清空选择</button></div></div>
+        <div id="items" aria-live="polite"></div>
+      </section>
+      <aside>
+        <div class="line sectionTitle"><h2><b class="index">03</b> 按盘深度挖掘</h2></div>
+        <section class="panel dig">
+          <div class="technical"><strong>DEEP SCAN</strong><span>08 THREADS</span></div>
+          <p>查找旧版本、重复压缩包和大型项目副本。只扫描勾选的磁盘，结果由你核对。</p>
+          <div id="selectors"></div>
+          <button id="deep" disabled>启动 8 线程深扫 <span>↓</span></button>
+          <div id="progress" hidden><div class="track"><i></i></div><strong id="files"></strong><div id="current"></div></div>
+        </section>
+        <section class="panel top"><div class="line"><h3>大目录透视</h3><small>TOP 15</small></div><div id="rank"><p>深扫后显示前两层大目录。仅供查看，不会加入清理清单。</p></div></section>
+      </aside>
+    </div>
+  </section>
+  <section id="map" hidden>
+    <div class="line sectionTitle">
+      <h2><b class="index">01</b> 空间地图</h2>
+      <span class="plate">只读透视 · 不会删除文件</span>
+    </div>
+    <div class="panel scanbar">
+      <div id="mapDrives" class="pills" aria-label="选择一块磁盘"></div>
+      <div class="actions"><button id="mapScan" class="primary" disabled>生成空间地图</button><button id="mapCancel" hidden>取消扫描</button></div>
+    </div>
+    <div id="mapProgress" class="scanInfo" role="status">选择磁盘后开始扫描。面积越大，占用空间越多。</div>
+    <div class="mapLayout">
+      <section class="panel mapSheet">
+        <div class="line mapNav"><div id="crumbs" aria-label="目录层级"></div><div class="actions"><button id="parent" disabled>返回上级</button><button id="mapOpen" disabled>打开位置</button></div></div>
+        <div class="canvasBox">
+          <canvas id="spaceTree" aria-label="磁盘空间矩形树图，左键进入文件夹，右键打开位置"></canvas>
+          <div id="mapEmpty">扫描完成后，在这里点击色块逐层查看</div>
+        </div>
+        <div id="mapDetail" class="path">悬停看详情 · 单击目录下钻 · 右键打开位置</div>
+        <div id="legend"></div>
+      </section>
+      <aside class="panel mapTop"><div class="line"><h3>最大单文件</h3><small>TOP 20</small></div><div id="bigFiles"><p>这里会列出当前目录及下级目录的大文件。</p></div></aside>
+    </div>
+  </section>
+
+  <section id="duplicates" hidden>
+    <div class="line sectionTitle"><h2><b class="index">01</b> 重复去重</h2><span class="plate">三阶段比对 · SHA-256</span></div>
+    <div class="panel scanbar">
+      <div id="dupeDrives" class="pills" aria-label="勾选要查重的磁盘"></div>
+      <label>最小文件 <select id="minSize">
+        <option value="1">1 MB（含照片）</option><option value="10" selected>10 MB（推荐）</option>
+        <option value="50">50 MB</option><option value="100">100 MB</option>
+      </select></label>
+      <div class="actions"><button id="dupeScan" class="primary" disabled>开始查重</button><button id="dupeCancel" hidden>取消扫描</button></div>
+    </div>
+    <div id="dupeProgress" class="scanInfo" role="status">只比对内容完全一致的文件，自动跳过活跃文件、系统目录与程序依赖。</div>
+    <section id="dupeReport" class="panel resultPanel" hidden></section>
+    <div id="dupeTools" hidden>
+      <div class="panel">
+        <h2 id="dupeSummary"></h2>
+        <p>内容相同也可能是刻意保存的备份。请逐组核对用途，至少保留一份。</p>
+        <div class="actions selectTools"><button id="keepFirst">智能选多余（保留最早一份）</button><button id="keepShort">智能选多余（保留路径最短）</button><button id="dupeClear">清空选择</button></div>
+      </div>
+      <div class="panel control">
+        <div><strong id="dupeCount"></strong><div id="dupeBytes" class="size"></div></div>
+        <button class="mode" id="dupeMode" role="switch" aria-checked="false"><span>移入回收站<small>可撤回</small></span><i></i><span>彻底删除<small>立即释放</small></span></button>
+        <button class="primary" id="dupeClean" disabled>清理选中副本</button>
+      </div>
+      <div id="dupeList"></div>
+    </div>
+  </section>
+
+  <div id="accelNav" class="pills" hidden>
+    <button id="memoryTab" aria-pressed="true">16G 内存救星</button><button id="bootTab" aria-pressed="false">开机自启加速</button>
+  </div>
+  <section id="memory" hidden>
+    <div class="line sectionTitle"><h2><b class="index">01</b> 物理内存</h2>
+      <div class="actions"><label class="check"><input type="checkbox" id="autoMemory">5 秒自动刷新</label><button id="refreshMemory">立即刷新</button></div>
+    </div>
+    <div id="memStats" class="grid"></div><div id="memNote" class="scanInfo" role="status"></div>
+    <div id="memResult" class="panel resultPanel" hidden></div>
+    <div class="line sectionTitle"><h2><b class="index">02</b> 应用占用 · Top 25</h2><div class="actions"><button id="recommend" disabled>一键勾选推荐轻量化软件</button><button id="memClear">清空选择</button></div></div>
+    <div class="panel memAction line"><div><strong id="memCount">已选 0 个应用</strong><p>只向勾选的应用请求退出。请先保存内容并暂停下载。</p></div><button id="lighten" class="primary" disabled>游戏 / 剪辑前轻量化</button></div>
+    <div class="panel group" id="processes"></div>
+  </section>
+  <section id="boot" hidden>
+    <div class="line sectionTitle"><h2><b class="index">01</b> 开机体检</h2><div class="actions"><button id="refreshBoot">重新检查</button><button id="restore" disabled>一键全部还原</button></div></div>
+    <div id="bootStats" class="grid"></div>
+    <div id="bootNote" role="status"></div>
+    <div class="columns">
+      <section><div class="line sectionTitle"><h2><b class="index">02</b> 启动清单</h2></div><div id="bootList"></div></section>
+      <aside>
+        <div class="line sectionTitle"><h2><b class="index">03</b> 系统项 · 只读</h2></div>
+        <section class="panel dig">
+          <h3>管理员脚本</h3><p>勾选清单中的系统项后，可生成应用与还原两套脚本。导出不会改动系统，运行前请先读脚本。</p>
+          <button id="export" disabled>导出管理员优化与还原脚本</button><div id="exported"></div>
+        </section>
+        <section class="panel top"><h3>自动留好退路</h3><p>首次调整用户自启前保存备份。「一键全部还原」只恢复由本工具改过的用户项。系统项请使用对应还原脚本。</p></section>
+      </aside>
+    </div>
+  </section>
+</main>
+<footer class="wrap"><span>DiskSweepWoxiao / 2.0</span><span>仅在本机运行 · 关闭页面后自动退出</span></footer>
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <h2 id="dialogTitle"></h2><div id="dialogBody"></div>
+  <div class="actions"><button id="cancel">取消</button><button class="primary" id="confirm">确认</button></div>
+</dialog>
+</body>
+</html>
